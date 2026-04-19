@@ -1,0 +1,100 @@
+name: Deploy Azure Function App
+description: Deploys a pre-built Azure Function App and applies app settings and OTEL resource attributes
+
+inputs:
+  function_app_name:
+    description: Function resource name
+    required: true
+  resource_group:
+    description: "Resource group name"
+    required: true
+  app_settings:
+    description: |-
+      Space-separated list of app settings passed directly to `az functionapp config appsettings set --settings`.
+      Supports `key=value` pairs and `@file.json` references (Azure CLI native syntax).
+      For example: `@appsettings.json AppSetting1=Value1`
+    required: false
+    default: ""
+  slot:
+    description: |-
+      Deployment slot name (e.g. `staging`). When set, app settings and code are deployed to this slot
+      instead of the production slot. Omit or leave empty for a direct production deploy.
+    required: false
+    default: ""
+  slot_settings:
+    description: |-
+      Space-separated list of slot-sticky settings applied via `--slot-settings`. These settings stay
+      on this slot and are never swapped to production. For example: `AzureWebJobs.MyFunc.Disabled=true`.
+      Only used when `slot` is also set.
+      Supports `key=value` pairs and `@file.json` references (Azure CLI native syntax).
+    required: false
+    default: ""
+  resource_attributes:
+    description: |-
+      Comma-separated or newline-separated list of otel resource attributes to apply. These must be of the format `key=value`
+    required: false
+    default: ""
+  artifact_name:
+    description: Name of the artifact uploaded
+    default: functionapp-package
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: publish
+
+    - name: Debug
+      shell: pwsh
+      run: |
+        Write-Host "Function: ${{ inputs.function_app_name }}, Resource Group: ${{ inputs.resource_group }}, Slot: ${{ inputs.slot }}"
+
+    - name: Get OTEL attributes
+      uses: ./.github/actions/otel-resource-attributes
+      id: otel
+      with:
+        additional_attributes: ${{ inputs.resource_attributes }}
+
+    - name: Configure App Settings
+      if: ${{ steps.otel.outputs.has_app_settings == 'true' || inputs.app_settings != '' }}
+      shell: pwsh
+      run: |
+        $settingsArgs = @()
+
+        $otelFile = '${{ steps.otel.outputs.app_settings_file }}'
+        if ($otelFile) { $settingsArgs += "@$otelFile" }
+
+        $userSettings = '${{ inputs.app_settings }}'
+        if ($userSettings) { $settingsArgs += $userSettings }
+
+        Write-Host "Applying settings args: $($settingsArgs -join ' ')"
+
+        $slotFlag = @()
+        $slot = '${{ inputs.slot }}'
+        if ($slot) { $slotFlag = @('--slot', $slot) }
+
+        az functionapp config appsettings set `
+          --name ${{ inputs.function_app_name }} `
+          --resource-group ${{ inputs.resource_group }} `
+          @slotFlag `
+          --settings @settingsArgs
+
+    - name: Configure Slot-Sticky App Settings
+      if: ${{ inputs.slot != '' && inputs.slot_settings != '' }}
+      shell: pwsh
+      run: |
+        az functionapp config appsettings set `
+          --name ${{ inputs.function_app_name }} `
+          --resource-group ${{ inputs.resource_group }} `
+          --slot ${{ inputs.slot }} `
+          --slot-settings ${{ inputs.slot_settings }}
+
+    - name: 🚀 Deploy Azure Function App
+      uses: Azure/functions-action@v1.5.5
+      with:
+        app-name: ${{ inputs.function_app_name }}
+        package: publish
+        respect-funcignore: true
+        slot-name: ${{ inputs.slot }}

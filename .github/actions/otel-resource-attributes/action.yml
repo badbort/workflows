@@ -1,0 +1,50 @@
+name: OTEL AppSettings
+description: >-
+  Generates a new app settings json file that contains OTEL_RESOURCE_ATTRIBUTES app settings
+  
+  This step is typically used with function app settings commands, allowing 
+
+inputs:
+  additional_attributes:
+    description: Newline-separated list of additional otel resource attributes (key=value pairs)
+    required: false
+    default: ""
+  github_attributes:
+    description: Whether to include default GitHub OTEL attributes (git.sha, git.repository, git.run.id, git.run.url)
+    required: false
+    default: "true"
+
+outputs:
+  app_settings:
+    description: The argument to the app setting that adds the resource attributes key and value
+    value: ${{ steps.build.outputs.app_settings }}
+  app_settings_file:
+    description: Path to the generated settings file that contains app settings created by this step
+    value: ${{ steps.build.outputs.app_settings_file }}
+  has_app_settings:
+    description: Whether there are any app settings to apply
+    value: ${{ steps.build.outputs.has_app_settings }}
+
+runs:
+  using: composite
+  steps:
+    - id: build
+      shell: pwsh
+      env:
+        ADDITIONAL_ATTRIBUTES: ${{ inputs.additional_attributes }}
+        INCLUDE_GITHUB_ATTRIBUTES: ${{ inputs.github_attributes }}
+      run: |
+        $includeGit = $env:INCLUDE_GITHUB_ATTRIBUTES -eq 'true'
+
+        $result = & "${{ github.action_path }}/scripts/Build-Attributes.ps1" `
+          -AdditionalAttributes    $env:ADDITIONAL_ATTRIBUTES `
+          -IncludeGithubAttributes $includeGit `
+          -WorkspacePath           $env:GITHUB_WORKSPACE
+
+        "app_settings=$($result.AppSetting)"                              | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        "app_settings_file=$($result.AppSettingsFile)"                    | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        "has_app_settings=$($result.HasAppSettings.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+        Write-Host "app_settings      = $($result.AppSetting)"
+        Write-Host "app_settings_file = $($result.AppSettingsFile)"
+        Write-Host "has_app_settings  = $($result.HasAppSettings)"

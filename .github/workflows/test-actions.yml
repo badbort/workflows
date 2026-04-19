@@ -1,0 +1,81 @@
+name: Test Actions
+
+on:
+  pull_request:
+    paths:
+      - '.github/actions/**'
+      - '.github/workflows/test-actions.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/**'
+      - '.github/workflows/test-actions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write      # dorny/test-reporter creates check runs on the commit
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pester:
+    name: Pester (${{ matrix.action }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        action:
+          - otel-resource-attributes
+          # Add new actions here as they gain *.Tests.ps1 under scripts/
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pester 5
+        shell: pwsh
+        run: |
+          $existing = Get-Module -ListAvailable Pester |
+            Where-Object { $_.Version -ge [version]'5.0' } |
+            Sort-Object Version -Descending |
+            Select-Object -First 1
+          if (-not $existing) {
+            Install-Module Pester -MinimumVersion 5.5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          }
+          $version = (Get-Module -ListAvailable Pester |
+            Where-Object { $_.Version -ge [version]'5.0' } |
+            Sort-Object Version -Descending |
+            Select-Object -First 1).Version
+          Write-Host "Pester version: $version"
+
+      - name: Run Pester
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0
+          $config = New-PesterConfiguration
+          $config.Run.Path                = '.github/actions/${{ matrix.action }}/scripts'
+          $config.Run.Exit                = $true
+          $config.Output.Verbosity        = 'Detailed'
+          $config.TestResult.Enabled      = $true
+          $config.TestResult.OutputFormat = 'JUnitXml'
+          $config.TestResult.OutputPath   = 'pester-results-${{ matrix.action }}.xml'
+          Invoke-Pester -Configuration $config
+
+      - name: Publish test report
+        if: always()
+        uses: dorny/test-reporter@v2
+        with:
+          name: Pester — ${{ matrix.action }}
+          path: pester-results-${{ matrix.action }}.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pester-results-${{ matrix.action }}
+          path: pester-results-${{ matrix.action }}.xml
+          if-no-files-found: ignore
