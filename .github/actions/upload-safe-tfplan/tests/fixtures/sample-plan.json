@@ -1,0 +1,155 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.7.0",
+  "applyable": true,
+  "complete": true,
+  "errored": false,
+  "variables": {
+    "region": { "value": "eastus" }
+  },
+  "planned_values": {
+    "outputs": {
+      "public_endpoint": {
+        "value": "https://api.example.com",
+        "type": "string",
+        "sensitive": false
+      },
+      "admin_password": {
+        "value": "hunter2-the-real-password",
+        "type": "string",
+        "sensitive": true
+      }
+    },
+    "root_module": {
+      "resources": [
+        {
+          "address": "azurerm_storage_account.example",
+          "mode": "managed",
+          "type": "azurerm_storage_account",
+          "name": "example",
+          "provider_name": "registry.terraform.io/hashicorp/azurerm",
+          "schema_version": 4,
+          "values": {
+            "name": "examplestg",
+            "location": "eastus",
+            "account_tier": "Standard",
+            "primary_access_key": "DefEndpoint=AccountKey=zzzzz-PRIMARY-KEY-zzzzz",
+            "secondary_access_key": "DefEndpoint=AccountKey=yyyyy-SECONDARY-KEY-yyyyy",
+            "tags": { "owner": "platform" }
+          },
+          "sensitive_values": {
+            "primary_access_key": true,
+            "secondary_access_key": true,
+            "primary_blob_connection_string": true,
+            "secondary_blob_connection_string": true,
+            "tags": {}
+          }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.kv",
+          "resources": [
+            {
+              "address": "module.kv.azurerm_key_vault_secret.api",
+              "mode": "managed",
+              "type": "azurerm_key_vault_secret",
+              "name": "api",
+              "provider_name": "registry.terraform.io/hashicorp/azurerm",
+              "schema_version": 1,
+              "values": {
+                "name": "api-key",
+                "value": "sk-live-VERY-SECRET-VALUE",
+                "key_vault_id": "/subscriptions/xxx/resourceGroups/example/providers/Microsoft.KeyVault/vaults/example-kv",
+                "tags": { "managed_by": "terraform" }
+              },
+              "sensitive_values": {
+                "value": true,
+                "tags": {}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "azurerm_storage_account.example",
+      "mode": "managed",
+      "type": "azurerm_storage_account",
+      "name": "example",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "examplestg",
+          "location": "eastus",
+          "account_tier": "Standard",
+          "primary_access_key": "DefEndpoint=AccountKey=zzzzz-PRIMARY-KEY-zzzzz",
+          "secondary_access_key": "DefEndpoint=AccountKey=yyyyy-SECONDARY-KEY-yyyyy",
+          "tags": { "owner": "platform" }
+        },
+        "after_unknown": {
+          "id": true,
+          "primary_blob_endpoint": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "primary_access_key": true,
+          "secondary_access_key": true,
+          "tags": {}
+        }
+      }
+    },
+    {
+      "address": "module.kv.azurerm_key_vault_secret.api",
+      "mode": "managed",
+      "type": "azurerm_key_vault_secret",
+      "name": "api",
+      "module_address": "module.kv",
+      "provider_name": "registry.terraform.io/hashicorp/azurerm",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "name": "api-key",
+          "value": "sk-test-OLD-SECRET-VALUE",
+          "tags": { "managed_by": "terraform" }
+        },
+        "after": {
+          "name": "api-key",
+          "value": "sk-live-VERY-SECRET-VALUE",
+          "tags": { "managed_by": "terraform" }
+        },
+        "after_unknown": {},
+        "before_sensitive": {
+          "value": true,
+          "tags": {}
+        },
+        "after_sensitive": {
+          "value": true,
+          "tags": {}
+        }
+      }
+    }
+  ],
+  "output_changes": {
+    "public_endpoint": {
+      "actions": ["create"],
+      "before": null,
+      "after": "https://api.example.com",
+      "after_unknown": false,
+      "before_sensitive": false,
+      "after_sensitive": false
+    },
+    "admin_password": {
+      "actions": ["create"],
+      "before": null,
+      "after": "hunter2-the-real-password",
+      "after_unknown": false,
+      "before_sensitive": false,
+      "after_sensitive": true
+    }
+  }
+}

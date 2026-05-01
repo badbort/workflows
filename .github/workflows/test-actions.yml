@@ -5,11 +5,13 @@ on:
     paths:
       - '.github/actions/**'
       - '.github/workflows/test-actions.yml'
+      - '.github/PSScriptAnalyzerSettings.psd1'
   push:
     branches: [main]
     paths:
       - '.github/actions/**'
       - '.github/workflows/test-actions.yml'
+      - '.github/PSScriptAnalyzerSettings.psd1'
   workflow_dispatch:
 
 permissions:
@@ -18,57 +20,104 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but always finish runs on main so we never lose
+  # the canonical test report for a merged commit.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  PESTER_VERSION: '5.7.1'
 
 jobs:
-  pester:
-    name: Pester (${{ matrix.action }})
+  lint:
+    name: PSScriptAnalyzer
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $issues = Invoke-ScriptAnalyzer `
+            -Path .github/actions `
+            -Recurse `
+            -Settings .github/PSScriptAnalyzerSettings.psd1
+          if ($issues) {
+            $issues | Format-Table -AutoSize | Out-String | Write-Host
+            $blockers = $issues | Where-Object Severity -in 'Error','Warning'
+            if ($blockers) {
+              Write-Host "::error::PSScriptAnalyzer found $($blockers.Count) blocking issue(s)."
+              exit 1
+            }
+          } else {
+            Write-Host 'PSScriptAnalyzer: no issues.'
+          }
+
+  pester:
+    name: Pester (${{ matrix.action }} / ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         action:
           - otel-resource-attributes
-          # Add new actions here as they gain *.Tests.ps1 under scripts/
+          - upload-safe-tfplan
+          # Add new actions here as they gain *.Tests.ps1 under tests/
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Pester 5
+      - name: Cache Pester module
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/powershell/Modules
+            ~/Documents/PowerShell/Modules
+          key: pester-${{ runner.os }}-${{ env.PESTER_VERSION }}
+
+      - name: Install Pester (pinned)
         shell: pwsh
         run: |
+          $pinned = [version]$env:PESTER_VERSION
           $existing = Get-Module -ListAvailable Pester |
-            Where-Object { $_.Version -ge [version]'5.0' } |
-            Sort-Object Version -Descending |
+            Where-Object { $_.Version -eq $pinned } |
             Select-Object -First 1
           if (-not $existing) {
-            Install-Module Pester -MinimumVersion 5.5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+            Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Force -SkipPublisherCheck -Scope CurrentUser
           }
-          $version = (Get-Module -ListAvailable Pester |
-            Where-Object { $_.Version -ge [version]'5.0' } |
-            Sort-Object Version -Descending |
-            Select-Object -First 1).Version
-          Write-Host "Pester version: $version"
+          Write-Host "Pester pinned to $env:PESTER_VERSION"
 
       - name: Run Pester
         shell: pwsh
         run: |
-          Import-Module Pester -MinimumVersion 5.0
+          Import-Module Pester -RequiredVersion $env:PESTER_VERSION
           $config = New-PesterConfiguration
-          $config.Run.Path                = '.github/actions/${{ matrix.action }}/scripts'
-          $config.Run.Exit                = $true
-          $config.Output.Verbosity        = 'Detailed'
-          $config.TestResult.Enabled      = $true
-          $config.TestResult.OutputFormat = 'JUnitXml'
-          $config.TestResult.OutputPath   = 'pester-results-${{ matrix.action }}.xml'
+          $config.Run.Path                  = '.github/actions/${{ matrix.action }}/tests'
+          $config.Run.Exit                  = $true
+          $config.Output.Verbosity          = 'Detailed'
+          # Stop on the first Should failure inside an It block so the cause is
+          # clear instead of cascading through later assertions in the same test.
+          $config.Should.ErrorAction        = 'Stop'
+          $config.TestResult.Enabled        = $true
+          $config.TestResult.OutputFormat   = 'JUnitXml'
+          $config.TestResult.OutputPath     = 'pester-results-${{ matrix.action }}-${{ runner.os }}.xml'
+          $config.CodeCoverage.Enabled      = $true
+          $config.CodeCoverage.Path         = '.github/actions/${{ matrix.action }}/scripts/*.ps1'
+          # Cobertura is what irongut/CodeCoverageSummary consumes. Pester 5.7+
+          # supports it even though only JaCoCo and CoverageGutters are listed
+          # in the public docs.
+          $config.CodeCoverage.OutputFormat = 'Cobertura'
+          $config.CodeCoverage.OutputPath   = 'coverage-${{ matrix.action }}-${{ runner.os }}.xml'
           Invoke-Pester -Configuration $config
 
       - name: Publish test report
+        # dorny/test-reporter reads the JUnit XML and emits a GitHub check run.
+        # Run it once per matrix cell so each (action, os) gets its own check.
         if: always()
         uses: dorny/test-reporter@v2
         with:
-          name: Pester — ${{ matrix.action }}
-          path: pester-results-${{ matrix.action }}.xml
+          name: Pester — ${{ matrix.action }} / ${{ matrix.os }}
+          path: pester-results-${{ matrix.action }}-${{ runner.os }}.xml
           reporter: java-junit
           fail-on-error: false
 
@@ -76,6 +125,47 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pester-results-${{ matrix.action }}
-          path: pester-results-${{ matrix.action }}.xml
+          name: pester-results-${{ matrix.action }}-${{ runner.os }}
+          path: pester-results-${{ matrix.action }}-${{ runner.os }}.xml
           if-no-files-found: ignore
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.action }}-${{ runner.os }}
+          path: coverage-${{ matrix.action }}-${{ runner.os }}.xml
+          if-no-files-found: ignore
+
+  coverage-summary:
+    name: Coverage summary
+    needs: pester
+    if: always() && needs.pester.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      # Download only the Linux coverage artifacts. The Windows runs produce
+      # the same numbers (test logic is identical), and feeding both to
+      # CodeCoverageSummary would double-count every line.
+      - name: Download Linux coverage artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*-Linux
+          merge-multiple: true
+
+      - name: Render coverage summary
+        uses: irongut/CodeCoverageSummary@v1.3.0
+        with:
+          filename: 'coverage-*.xml'
+          format: markdown
+          output: file
+          # Healthy / acceptable thresholds (%) used to colour the badge.
+          thresholds: '70 85'
+
+      - name: Append to job summary
+        shell: bash
+        run: |
+          {
+            echo "## Code coverage"
+            echo
+            cat code-coverage-results.md
+          } >> "$GITHUB_STEP_SUMMARY"

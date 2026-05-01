@@ -1,5 +1,7 @@
 BeforeAll {
-    . "$PSScriptRoot/Build-Attributes.ps1"
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
+    . "$PSScriptRoot/../scripts/Build-Attributes.ps1"
 }
 
 Describe 'Build-OtelResourceAttributes' {
@@ -25,29 +27,29 @@ Describe 'Build-OtelResourceAttributes' {
         }
 
         It 'joins multiple newline-separated attributes with commas' {
-            $input = "service.name=api`nservice.version=1.2.3`ndeployment.environment=prod"
-            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $input
+            $attrs = "service.name=api`nservice.version=1.2.3`ndeployment.environment=prod"
+            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $attrs
 
             $result.Joined | Should -Be 'service.name=api,service.version=1.2.3,deployment.environment=prod'
         }
 
         It 'trims whitespace around each attribute' {
-            $input = "  service.name=api  `n`t service.version=1.0 `t"
-            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $input
+            $attrs = "  service.name=api  `n`t service.version=1.0 `t"
+            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $attrs
 
             $result.Joined | Should -Be 'service.name=api,service.version=1.0'
         }
 
         It 'skips empty lines' {
-            $input = "service.name=api`n`n`nservice.version=1.0`n"
-            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $input
+            $attrs = "service.name=api`n`n`nservice.version=1.0`n"
+            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $attrs
 
             $result.Joined | Should -Be 'service.name=api,service.version=1.0'
         }
 
         It 'handles CRLF line endings' {
-            $input = "a=1`r`nb=2"
-            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $input
+            $attrs = "a=1`r`nb=2"
+            $result = Build-OtelResourceAttributes -IncludeGithubAttributes $false -AdditionalAttributes $attrs
 
             $result.Joined | Should -Be 'a=1,b=2'
         }
