@@ -11,6 +11,7 @@ param(
 )
 
 function Build-OtelResourceAttributes {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Builds a collection of attributes; plural noun is the domain term.')]
     [CmdletBinding()]
     param(
         [string]$AdditionalAttributes    = '',

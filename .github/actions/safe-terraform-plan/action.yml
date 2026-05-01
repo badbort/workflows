@@ -1,0 +1,43 @@
+name: Safe Terraform Plan
+description: >-
+  Converts a binary tfplan (output of `terraform plan -out`) into a JSON file with all
+  values Terraform marked as sensitive replaced by [REDACTED], so the plan can be safely
+  consumed by downstream tools (OPA, conftest, summarizers, etc.) and uploaded as an
+  artifact.
+
+inputs:
+  tfplan_file:
+    description: Path to the binary tfplan file produced by `terraform plan -out`.
+    required: false
+    default: tfplan
+  artifact_name:
+    description: Name of the artifact uploaded by this action.
+    required: false
+    default: terraform-plan-redacted
+
+outputs:
+  plan_json_path:
+    description: Absolute path to the generated redacted plan JSON file.
+    value: ${{ steps.redact.outputs.plan_json_path }}
+
+runs:
+  using: composite
+  steps:
+    - id: redact
+      shell: pwsh
+      env:
+        TFPLAN_FILE: ${{ inputs.tfplan_file }}
+      run: |
+        $result = & "${{ github.action_path }}/scripts/Redact-TerraformPlan.ps1" `
+          -PlanFile $env:TFPLAN_FILE
+
+        "plan_json_path=$($result.PlanJsonPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+        Write-Host "plan_json_path = $($result.PlanJsonPath)"
+
+    - id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ steps.redact.outputs.plan_json_path }}
+        if-no-files-found: error
