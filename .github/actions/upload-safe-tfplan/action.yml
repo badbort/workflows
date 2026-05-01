@@ -1,4 +1,4 @@
-name: Safe Terraform Plan
+name: Upload Safe tfplan
 description: >-
   Converts a binary tfplan (output of `terraform plan -out`) into a JSON file with all
   values Terraform marked as sensitive replaced by [REDACTED], so the plan can be safely

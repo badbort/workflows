@@ -1,4 +1,4 @@
-# safe-terraform-plan
+# upload-safe-tfplan
 
 Converts a binary `tfplan` (output of `terraform plan -out`) into a JSON file
 with all values Terraform marked as sensitive replaced by `[REDACTED]`. Safe to
@@ -36,7 +36,7 @@ signal Terraform may have introduced new sensitive markers we don't yet handle.
 
 - name: redact plan
   id: redact
-  uses: ./.github/actions/safe-terraform-plan
+  uses: ./.github/actions/upload-safe-tfplan
   with:
     tfplan_file: tfplan
 

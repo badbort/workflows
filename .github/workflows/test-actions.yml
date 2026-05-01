@@ -61,7 +61,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         action:
           - otel-resource-attributes
-          - safe-terraform-plan
+          - upload-safe-tfplan
           # Add new actions here as they gain *.Tests.ps1 under tests/
 
     steps:
