@@ -1,15 +1,19 @@
 /** biome-ignore-all lint/suspicious/noBitwiseOperators: needed for the number generator */
+import * as http from "node:http";
+import * as https from "node:https";
 import { credentials, Metadata } from "@grpc/grpc-js";
 import { type Attributes, context, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { ExportResultCode } from "@opentelemetry/core";
 import { OTLPTraceExporter as GrpcOTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
-import { OTLPTraceExporter as ProtoOTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
+import { ProtobufTraceSerializer } from "@opentelemetry/otlp-transformer";
 import { defaultResource, resourceFromAttributes } from "@opentelemetry/resources";
 import {
   BasicTracerProvider,
   BatchSpanProcessor,
   ConsoleSpanExporter,
   type IdGenerator,
+  type ReadableSpan,
   type SpanExporter,
 } from "@opentelemetry/sdk-trace-base";
 
@@ -44,10 +48,7 @@ function createTracerProvider(endpoint: string, headers: string, attributes: Att
 
   if (!OTEL_CONSOLE_ONLY) {
     if (isHttpEndpoint(endpoint)) {
-      exporter = new ProtoOTLPTraceExporter({
-        url: endpoint,
-        headers: stringToRecord(headers),
-      });
+      exporter = new ContentLengthHttpTraceExporter(endpoint, stringToRecord(headers));
     } else {
       exporter = new GrpcOTLPTraceExporter({
         url: endpoint,
@@ -68,6 +69,76 @@ function createTracerProvider(endpoint: string, headers: string, attributes: Att
 
   trace.setGlobalTracerProvider(provider);
   return provider;
+}
+
+class ContentLengthHttpTraceExporter implements SpanExporter {
+  private readonly endpoint: URL;
+  private readonly headers: Record<string, string>;
+
+  constructor(endpoint: string, headers: Record<string, string>) {
+    this.endpoint = new URL(endpoint);
+    this.headers = headers;
+  }
+
+  export(spans: ReadableSpan[], resultCallback: (result: { code: ExportResultCode; error?: Error }) => void) {
+    const serializedRequest = ProtobufTraceSerializer.serializeRequest(spans);
+    if (!serializedRequest) {
+      resultCallback({ code: ExportResultCode.FAILED, error: new Error("Failed to serialize OTLP trace request") });
+      return;
+    }
+
+    const body = Buffer.from(serializedRequest);
+    const headers = {
+      "Content-Type": "application/x-protobuf",
+      ...this.headers,
+      "Content-Length": body.byteLength.toString(),
+    };
+    const client = this.endpoint.protocol === "http:" ? http : https;
+
+    const request = client.request(
+      this.endpoint,
+      {
+        method: "POST",
+        headers,
+        timeout: 30000,
+      },
+      (response) => {
+        const chunks: Uint8Array[] = [];
+        response.on("data", (chunk: Uint8Array | string) => {
+          chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
+        });
+        response.on("end", () => {
+          const statusCode = response.statusCode ?? 0;
+          if (statusCode >= 200 && statusCode < 300) {
+            resultCallback({ code: ExportResultCode.SUCCESS });
+            return;
+          }
+
+          const responseBody = Buffer.concat(chunks).toString("utf8");
+          resultCallback({
+            code: ExportResultCode.FAILED,
+            error: new Error(`OTLP HTTP export failed with status ${statusCode}: ${responseBody}`),
+          });
+        });
+      }
+    );
+
+    request.on("timeout", () => {
+      request.destroy(new Error("OTLP HTTP export timed out after 30000ms"));
+    });
+    request.on("error", (error) => {
+      resultCallback({ code: ExportResultCode.FAILED, error });
+    });
+    request.end(body);
+  }
+
+  async shutdown() {
+    return;
+  }
+
+  async forceFlush() {
+    return;
+  }
 }
 
 // Copied from xorshift32amx here: https://github.com/bryc/code/blob/master/jshash/PRNGs.md#xorshift

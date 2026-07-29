@@ -6,7 +6,7 @@ import fs__default, { promises, existsSync, readFileSync } from 'fs';
 import * as path$1 from 'path';
 import path__default from 'path';
 import http from 'http';
-import https from 'https';
+import https$1 from 'https';
 import require$$0$a from 'net';
 import require$$1$2 from 'tls';
 import require$$0$3 from 'events';
@@ -14,7 +14,8 @@ import 'assert';
 import require$$6$1, { inspect } from 'util';
 import require$$0$5 from 'node:assert';
 import require$$0$7 from 'node:net';
-import require$$2$2 from 'node:http';
+import * as require$$2$2 from 'node:http';
+import require$$2__default from 'node:http';
 import require$$0$6 from 'node:stream';
 import require$$0$4 from 'node:buffer';
 import require$$0$8 from 'node:util';
@@ -33,6 +34,7 @@ import require$$1$7 from 'node:dns';
 import require$$5$4 from 'string_decoder';
 import 'child_process';
 import 'timers';
+import * as https from 'node:https';
 import process$1 from 'process';
 import require$$1$8, { Readable } from 'stream';
 import * as require$$0$2 from 'zlib';
@@ -233,7 +235,7 @@ function requireTunnel$1 () {
 	hasRequiredTunnel$1 = 1;
 	var tls = require$$1$2;
 	var http$1 = http;
-	var https$1 = https;
+	var https = https$1;
 	var events = require$$0$3;
 	var util = require$$6$1;
 
@@ -260,13 +262,13 @@ function requireTunnel$1 () {
 
 	function httpOverHttps(options) {
 	  var agent = new TunnelingAgent(options);
-	  agent.request = https$1.request;
+	  agent.request = https.request;
 	  return agent;
 	}
 
 	function httpsOverHttps(options) {
 	  var agent = new TunnelingAgent(options);
-	  agent.request = https$1.request;
+	  agent.request = https.request;
 	  agent.createSocket = createSecureSocket;
 	  agent.defaultPort = 443;
 	  return agent;
@@ -1312,7 +1314,7 @@ function requireUtil$9 () {
 
 	const assert = require$$0$5;
 	const { kDestroyed, kBodyUsed, kListeners, kBody } = requireSymbols$4();
-	const { IncomingMessage } = require$$2$2;
+	const { IncomingMessage } = require$$2__default;
 	const stream = require$$0$6;
 	const net = require$$0$7;
 	const { Blob } = require$$0$4;
@@ -11154,7 +11156,7 @@ function requireClient$1 () {
 
 	const assert = require$$0$5;
 	const net = require$$0$7;
-	const http = require$$2$2;
+	const http = require$$2__default;
 	const util = requireUtil$9();
 	const { channels } = requireDiagnostics();
 	const Request = requireRequest$1();
@@ -15086,7 +15088,7 @@ function requireMockUtils () {
 	  kGetNetConnect
 	} = requireMockSymbols();
 	const { buildURL } = requireUtil$9();
-	const { STATUS_CODES } = require$$2$2;
+	const { STATUS_CODES } = require$$2__default;
 	const {
 	  types: {
 	    isPromise
@@ -19194,7 +19196,7 @@ function requireFetch$1 () {
 	const { dataURLProcessor, serializeAMimeType, minimizeSupportedMimeType } = requireDataUrl();
 	const { getGlobalDispatcher } = requireGlobal();
 	const { webidl } = requireWebidl();
-	const { STATUS_CODES } = require$$2$2;
+	const { STATUS_CODES } = require$$2__default;
 	const GET_OR_HEAD = ['GET', 'HEAD'];
 
 	const defaultUserAgent = typeof __UNDICI_IS_NODE__ !== 'undefined' || typeof esbuildDetection !== 'undefined'
@@ -28536,7 +28538,7 @@ function requireLib () {
 	lib.getProxyUrl = getProxyUrl;
 	lib.isHttps = isHttps;
 	const http$1 = __importStar(http);
-	const https$1 = __importStar(https);
+	const https = __importStar(https$1);
 	const pm = __importStar(requireProxy());
 	const tunnel = __importStar(requireTunnel());
 	const undici_1 = requireUndici();
@@ -28961,7 +28963,7 @@ function requireLib () {
 	        const info = {};
 	        info.parsedUrl = requestUrl;
 	        const usingSsl = info.parsedUrl.protocol === 'https:';
-	        info.httpModule = usingSsl ? https$1 : http$1;
+	        info.httpModule = usingSsl ? https : http$1;
 	        const defaultPort = usingSsl ? 443 : 80;
 	        info.options = {};
 	        info.options.host = info.parsedUrl.hostname;
@@ -29100,7 +29102,7 @@ function requireLib () {
 	        // if tunneling agent isn't assigned create a new agent
 	        if (!agent) {
 	            const options = { keepAlive: this._keepAlive, maxSockets };
-	            agent = usingSsl ? new https$1.Agent(options) : new http$1.Agent(options);
+	            agent = usingSsl ? new https.Agent(options) : new http$1.Agent(options);
 	            this._agent = agent;
 	        }
 	        if (usingSsl && this._ignoreSslError) {
@@ -69764,150 +69766,6 @@ function requireSrc$2 () {
 
 var srcExports$1 = /*@__PURE__*/ requireSrc$2();
 
-var src$1 = {};
-
-var OTLPTraceExporter$1 = {};
-
-var src = {};
-
-var convertLegacyOtlpGrpcOptions = {};
-
-var otlpGrpcConfiguration = {};
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-class OTLPExporterBase {
-    _delegate;
-    constructor(delegate) {
-        this._delegate = delegate;
-    }
-    /**
-     * Export items.
-     * @param items
-     * @param resultCallback
-     */
-    export(items, resultCallback) {
-        this._delegate.export(items, resultCallback);
-    }
-    forceFlush() {
-        return this._delegate.forceFlush();
-    }
-    shutdown() {
-        return this._delegate.shutdown();
-    }
-}
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-/**
- * Interface for handling error
- */
-class OTLPExporterError extends Error {
-    code;
-    name = 'OTLPExporterError';
-    data;
-    constructor(message, code, data) {
-        super(message);
-        this.data = data;
-        this.code = code;
-    }
-}
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-function validateTimeoutMillis(timeoutMillis) {
-    if (Number.isFinite(timeoutMillis) && timeoutMillis > 0) {
-        return timeoutMillis;
-    }
-    throw new Error(`Configuration: timeoutMillis is invalid, expected number greater than 0 (actual: '${timeoutMillis}')`);
-}
-function wrapStaticHeadersInFunction(headers) {
-    if (headers == null) {
-        return undefined;
-    }
-    return async () => headers;
-}
-/**
- * @param userProvidedConfiguration  Configuration options provided by the user in code.
- * @param fallbackConfiguration Fallback to use when the {@link userProvidedConfiguration} does not specify an option.
- * @param defaultConfiguration The defaults as defined by the exporter specification
- */
-function mergeOtlpSharedConfigurationWithDefaults(userProvidedConfiguration, fallbackConfiguration, defaultConfiguration) {
-    return {
-        timeoutMillis: validateTimeoutMillis(userProvidedConfiguration.timeoutMillis ??
-            fallbackConfiguration.timeoutMillis ??
-            defaultConfiguration.timeoutMillis),
-        concurrencyLimit: userProvidedConfiguration.concurrencyLimit ??
-            fallbackConfiguration.concurrencyLimit ??
-            defaultConfiguration.concurrencyLimit,
-        compression: userProvidedConfiguration.compression ??
-            fallbackConfiguration.compression ??
-            defaultConfiguration.compression,
-    };
-}
-function getSharedConfigurationDefaults() {
-    return {
-        timeoutMillis: 10000,
-        concurrencyLimit: 30,
-        compression: 'none',
-    };
-}
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-var CompressionAlgorithm;
-(function (CompressionAlgorithm) {
-    CompressionAlgorithm["NONE"] = "none";
-    CompressionAlgorithm["GZIP"] = "gzip";
-})(CompressionAlgorithm || (CompressionAlgorithm = {}));
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-class BoundedQueueExportPromiseHandler {
-    _concurrencyLimit;
-    _sendingPromises = [];
-    /**
-     * @param concurrencyLimit maximum promises allowed in a queue at the same time.
-     */
-    constructor(concurrencyLimit) {
-        this._concurrencyLimit = concurrencyLimit;
-    }
-    pushPromise(promise) {
-        if (this.hasReachedLimit()) {
-            throw new Error('Concurrency Limit reached');
-        }
-        this._sendingPromises.push(promise);
-        const popPromise = () => {
-            const index = this._sendingPromises.indexOf(promise);
-            void this._sendingPromises.splice(index, 1);
-        };
-        promise.then(popPromise, popPromise);
-    }
-    hasReachedLimit() {
-        return this._sendingPromises.length >= this._concurrencyLimit;
-    }
-    async awaitAll() {
-        await Promise.all(this._sendingPromises);
-    }
-}
-/**
- * Promise queue for keeping track of export promises. Finished promises will be auto-dequeued.
- * Allows for awaiting all promises in the queue.
- */
-function createBoundedQueueExportPromiseHandler(options) {
-    return new BoundedQueueExportPromiseHandler(options.concurrencyLimit);
-}
-
 /*
  * Copyright The OpenTelemetry Authors
  * SPDX-License-Identifier: Apache-2.0
@@ -71382,6 +71240,150 @@ var esm$2 = /*#__PURE__*/Object.freeze({
     unsuppressTracing: unsuppressTracing,
     urlMatches: urlMatches
 });
+
+var src$1 = {};
+
+var OTLPTraceExporter = {};
+
+var src = {};
+
+var convertLegacyOtlpGrpcOptions = {};
+
+var otlpGrpcConfiguration = {};
+
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+class OTLPExporterBase {
+    _delegate;
+    constructor(delegate) {
+        this._delegate = delegate;
+    }
+    /**
+     * Export items.
+     * @param items
+     * @param resultCallback
+     */
+    export(items, resultCallback) {
+        this._delegate.export(items, resultCallback);
+    }
+    forceFlush() {
+        return this._delegate.forceFlush();
+    }
+    shutdown() {
+        return this._delegate.shutdown();
+    }
+}
+
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
+ * Interface for handling error
+ */
+class OTLPExporterError extends Error {
+    code;
+    name = 'OTLPExporterError';
+    data;
+    constructor(message, code, data) {
+        super(message);
+        this.data = data;
+        this.code = code;
+    }
+}
+
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+function validateTimeoutMillis(timeoutMillis) {
+    if (Number.isFinite(timeoutMillis) && timeoutMillis > 0) {
+        return timeoutMillis;
+    }
+    throw new Error(`Configuration: timeoutMillis is invalid, expected number greater than 0 (actual: '${timeoutMillis}')`);
+}
+function wrapStaticHeadersInFunction(headers) {
+    if (headers == null) {
+        return undefined;
+    }
+    return async () => headers;
+}
+/**
+ * @param userProvidedConfiguration  Configuration options provided by the user in code.
+ * @param fallbackConfiguration Fallback to use when the {@link userProvidedConfiguration} does not specify an option.
+ * @param defaultConfiguration The defaults as defined by the exporter specification
+ */
+function mergeOtlpSharedConfigurationWithDefaults(userProvidedConfiguration, fallbackConfiguration, defaultConfiguration) {
+    return {
+        timeoutMillis: validateTimeoutMillis(userProvidedConfiguration.timeoutMillis ??
+            fallbackConfiguration.timeoutMillis ??
+            defaultConfiguration.timeoutMillis),
+        concurrencyLimit: userProvidedConfiguration.concurrencyLimit ??
+            fallbackConfiguration.concurrencyLimit ??
+            defaultConfiguration.concurrencyLimit,
+        compression: userProvidedConfiguration.compression ??
+            fallbackConfiguration.compression ??
+            defaultConfiguration.compression,
+    };
+}
+function getSharedConfigurationDefaults() {
+    return {
+        timeoutMillis: 10000,
+        concurrencyLimit: 30,
+        compression: 'none',
+    };
+}
+
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+var CompressionAlgorithm;
+(function (CompressionAlgorithm) {
+    CompressionAlgorithm["NONE"] = "none";
+    CompressionAlgorithm["GZIP"] = "gzip";
+})(CompressionAlgorithm || (CompressionAlgorithm = {}));
+
+/*
+ * Copyright The OpenTelemetry Authors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+class BoundedQueueExportPromiseHandler {
+    _concurrencyLimit;
+    _sendingPromises = [];
+    /**
+     * @param concurrencyLimit maximum promises allowed in a queue at the same time.
+     */
+    constructor(concurrencyLimit) {
+        this._concurrencyLimit = concurrencyLimit;
+    }
+    pushPromise(promise) {
+        if (this.hasReachedLimit()) {
+            throw new Error('Concurrency Limit reached');
+        }
+        this._sendingPromises.push(promise);
+        const popPromise = () => {
+            const index = this._sendingPromises.indexOf(promise);
+            void this._sendingPromises.splice(index, 1);
+        };
+        promise.then(popPromise, popPromise);
+    }
+    hasReachedLimit() {
+        return this._sendingPromises.length >= this._concurrencyLimit;
+    }
+    async awaitAll() {
+        await Promise.all(this._sendingPromises);
+    }
+}
+/**
+ * Promise queue for keeping track of export promises. Finished promises will be auto-dequeued.
+ * Allows for awaiting all promises in the queue.
+ */
+function createBoundedQueueExportPromiseHandler(options) {
+    return new BoundedQueueExportPromiseHandler(options.concurrencyLimit);
+}
 
 /*
  * Copyright The OpenTelemetry Authors
@@ -86909,28 +86911,28 @@ var require$$1 = /*@__PURE__*/getAugmentedNamespace(esm);
 var hasRequiredOTLPTraceExporter;
 
 function requireOTLPTraceExporter () {
-	if (hasRequiredOTLPTraceExporter) return OTLPTraceExporter$1;
+	if (hasRequiredOTLPTraceExporter) return OTLPTraceExporter;
 	hasRequiredOTLPTraceExporter = 1;
 	/*
 	 * Copyright The OpenTelemetry Authors
 	 * SPDX-License-Identifier: Apache-2.0
 	 */
-	Object.defineProperty(OTLPTraceExporter$1, "__esModule", { value: true });
-	OTLPTraceExporter$1.OTLPTraceExporter = void 0;
+	Object.defineProperty(OTLPTraceExporter, "__esModule", { value: true });
+	OTLPTraceExporter.OTLPTraceExporter = void 0;
 	const otlp_grpc_exporter_base_1 = /*@__PURE__*/ requireSrc$1();
 	const otlp_transformer_1 = require$$1;
 	const otlp_exporter_base_1 = require$$2$1;
 	/**
 	 * OTLP Trace Exporter for Node
 	 */
-	class OTLPTraceExporter extends otlp_exporter_base_1.OTLPExporterBase {
+	let OTLPTraceExporter$1 = class OTLPTraceExporter extends otlp_exporter_base_1.OTLPExporterBase {
 	    constructor(config = {}) {
 	        super((0, otlp_grpc_exporter_base_1.createOtlpGrpcExportDelegate)((0, otlp_grpc_exporter_base_1.convertLegacyOtlpGrpcOptions)(config, 'TRACES'), otlp_transformer_1.ProtobufTraceSerializer, 'TraceExportService', '/opentelemetry.proto.collector.trace.v1.TraceService/Export'));
 	    }
-	}
-	OTLPTraceExporter$1.OTLPTraceExporter = OTLPTraceExporter;
+	};
+	OTLPTraceExporter.OTLPTraceExporter = OTLPTraceExporter$1;
 	
-	return OTLPTraceExporter$1;
+	return OTLPTraceExporter;
 }
 
 var hasRequiredSrc;
@@ -86953,21 +86955,6 @@ function requireSrc () {
 }
 
 var srcExports = /*@__PURE__*/ requireSrc();
-
-/*
- * Copyright The OpenTelemetry Authors
- * SPDX-License-Identifier: Apache-2.0
- */
-/**
- * Collector Trace Exporter for Node with protobuf
- */
-class OTLPTraceExporter extends OTLPExporterBase {
-    constructor(config = {}) {
-        super(createOtlpHttpExportDelegate(convertLegacyHttpOptions(config, 'TRACES', 'v1/traces', {
-            'Content-Type': 'application/x-protobuf',
-        }), ProtobufTraceSerializer));
-    }
-}
 
 /*
  * Copyright The OpenTelemetry Authors
@@ -88300,10 +88287,7 @@ function createTracerProvider(endpoint, headers, attributes) {
     let exporter = new ConsoleSpanExporter();
     if (!OTEL_CONSOLE_ONLY) {
         if (isHttpEndpoint(endpoint)) {
-            exporter = new OTLPTraceExporter({
-                url: endpoint,
-                headers: stringToRecord(headers),
-            });
+            exporter = new ContentLengthHttpTraceExporter(endpoint, stringToRecord(headers));
         }
         else {
             exporter = new srcExports.OTLPTraceExporter({
@@ -88323,6 +88307,63 @@ function createTracerProvider(endpoint, headers, attributes) {
     });
     trace.setGlobalTracerProvider(provider);
     return provider;
+}
+class ContentLengthHttpTraceExporter {
+    endpoint;
+    headers;
+    constructor(endpoint, headers) {
+        this.endpoint = new URL(endpoint);
+        this.headers = headers;
+    }
+    export(spans, resultCallback) {
+        const serializedRequest = ProtobufTraceSerializer.serializeRequest(spans);
+        if (!serializedRequest) {
+            resultCallback({ code: ExportResultCode.FAILED, error: new Error("Failed to serialize OTLP trace request") });
+            return;
+        }
+        const body = Buffer.from(serializedRequest);
+        const headers = {
+            "Content-Type": "application/x-protobuf",
+            ...this.headers,
+            "Content-Length": body.byteLength.toString(),
+        };
+        const client = this.endpoint.protocol === "http:" ? require$$2$2 : https;
+        const request = client.request(this.endpoint, {
+            method: "POST",
+            headers,
+            timeout: 30000,
+        }, (response) => {
+            const chunks = [];
+            response.on("data", (chunk) => {
+                chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
+            });
+            response.on("end", () => {
+                const statusCode = response.statusCode ?? 0;
+                if (statusCode >= 200 && statusCode < 300) {
+                    resultCallback({ code: ExportResultCode.SUCCESS });
+                    return;
+                }
+                const responseBody = Buffer.concat(chunks).toString("utf8");
+                resultCallback({
+                    code: ExportResultCode.FAILED,
+                    error: new Error(`OTLP HTTP export failed with status ${statusCode}: ${responseBody}`),
+                });
+            });
+        });
+        request.on("timeout", () => {
+            request.destroy(new Error("OTLP HTTP export timed out after 30000ms"));
+        });
+        request.on("error", (error) => {
+            resultCallback({ code: ExportResultCode.FAILED, error });
+        });
+        request.end(body);
+    }
+    async shutdown() {
+        return;
+    }
+    async forceFlush() {
+        return;
+    }
 }
 // Copied from xorshift32amx here: https://github.com/bryc/code/blob/master/jshash/PRNGs.md#xorshift
 function createRandomWithSeed(seed) {
