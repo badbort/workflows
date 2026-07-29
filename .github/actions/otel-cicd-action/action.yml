@@ -1,0 +1,35 @@
+name: OpenTelemetry CI/CD Trace Export
+description: Export GitHub Actions workflow runs to an OTLP-compatible trace endpoint
+author: badbort
+
+runs:
+  using: node24
+  main: dist/index.js
+
+inputs:
+  otlpEndpoint:
+    description: The destination endpoint to export OpenTelemetry traces to. Supports http(s) OTLP/protobuf and gRPC endpoints.
+    required: true
+  otlpHeaders:
+    description: Comma-separated key=value headers for the OTLP endpoint.
+    required: true
+  otelServiceName:
+    description: OpenTelemetry service name
+    required: false
+    default: ""
+  githubToken:
+    description: The repository token with Workflow permissions. i.e. secrets.GITHUB_TOKEN
+    required: false
+  runId:
+    description: Workflow Run ID to Export. Defaults to env.GITHUB_RUN_ID
+    required: false
+  extraAttributes:
+    description: Extra resource attributes to add to each span
+    required: false
+outputs:
+  traceId:
+    description: The OpenTelemetry Trace ID of the root span
+
+branding:
+  icon: bar-chart-2
+  color: green
