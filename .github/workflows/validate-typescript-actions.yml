@@ -1,0 +1,99 @@
+name: Validate TypeScript Actions
+
+on:
+  pull_request:
+    paths:
+      - ".github/actions/**"
+      - ".github/workflows/validate-typescript-actions.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".github/actions/**"
+      - ".github/workflows/validate-typescript-actions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    name: Discover changed TypeScript actions
+    runs-on: ubuntu-latest
+    outputs:
+      actions: ${{ steps.changed.outputs.actions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: changed
+        name: Find changed action packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            mapfile -t files < <(find .github/actions -mindepth 2 -maxdepth 2 -name package.json -print | sed 's#^\./##')
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            mapfile -t files < <(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- ".github/actions/**")
+          else
+            mapfile -t files < <(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- ".github/actions/**")
+          fi
+
+          declare -A actions=()
+          for file in "${files[@]}"; do
+            [[ "$file" == .github/actions/*/* ]] || continue
+            action_dir="$(cut -d/ -f1-3 <<< "$file")"
+            if [[ -f "$action_dir/package.json" ]]; then
+              actions["$action_dir"]=1
+            fi
+          done
+
+          if (( ${#actions[@]} == 0 )); then
+            echo "No changed TypeScript actions found."
+            echo 'actions=[]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          printf '%s\n' "${!actions[@]}" | sort | jq -R -s -c 'split("\n")[:-1]' | tee actions.json
+          echo "actions=$(cat actions.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.action }}
+    needs: discover
+    if: ${{ needs.discover.outputs.actions != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        action: ${{ fromJson(needs.discover.outputs.actions) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.action }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.action }}
+        run: npm ci
+
+      - name: Build action
+        working-directory: ${{ matrix.action }}
+        run: npm run build
+
+      - name: Ensure generated files are committed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --exit-code -- "${{ matrix.action }}"; then
+            echo "::error::Generated action files are stale. Run npm run build in ${{ matrix.action }} and commit the result."
+            exit 1
+          fi
